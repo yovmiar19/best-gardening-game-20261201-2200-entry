@@ -2,7 +2,7 @@
 // drainage, the frost, and the card that tells the gardener what happened.
 import { CROPS } from './crops.js';
 import { DAILY_EVAPORATION, drainDownhill } from './water.js';
-import { FROST_DAY, YEAR_DAYS } from './calendar.js';
+import { FROST_DAY, YEAR_DAYS, seasonNameOf, dayOfSeasonOf } from './calendar.js';
 
 /**
  * Resolve the day that just ended and move the calendar forward.
@@ -61,8 +61,16 @@ export function endDay(game) {
       ? `${calendar.seasonName()} Day ${calendar.dayOfSeason()} — ${daysLeft} day${daysLeft === 1 ? '' : 's'} until the first frost.`
       : 'The frost has come — the beds are done for the year.';
 
+  // The title names the day that just ended, not the new day: endDay()
+  // already advanced the calendar, so the ended day is calendar.day - 1.
+  // Computed from the ended day itself (not "new day minus 1" via the live
+  // season), so a season boundary stays correct — day 30 ending is
+  // "Spring Day 30 ends", never "Summer Day 0 ends".
+  const endedDay = calendar.day - 1;
+  const endedTitle = `${seasonNameOf(endedDay)} Day ${dayOfSeasonOf(endedDay)} ends`;
+
   return {
-    title: yearOver ? 'The year is over' : `Day ${calendar.day - 1} ends`,
+    title: yearOver ? 'The year is over' : endedTitle,
     lines,
     sub,
     button: yearOver ? 'Start a new year' : 'Begin the new day',

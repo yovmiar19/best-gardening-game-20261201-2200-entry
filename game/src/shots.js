@@ -90,7 +90,7 @@ function stageHarvest(game) {
   game.inventory.seeds = { radish: 4, bean: 2, squash: 1 };
   game.inventory.harvest = { radish: 1, bean: 0, squash: 2 };
   game.inventory.coins = 56;
-  game.inventory.earned = 53;
+  game.inventory.earned = 48;
   game.can.level = 5;
   placePlayer(game, 1.7, 0.1, -2.38);
   game.camera.state.setMode('close');
@@ -99,23 +99,17 @@ function stageHarvest(game) {
   game.hud.toast('Harvested Squash +22c', 60000);
 }
 
-/** Day-end: run a real day-end, then leave its card open on screen. */
+/** Day-end: continue the cover garden into a real day-end, then leave its card open on screen. */
 function stageDayEnd(game) {
-  resetGarden(game);
-  setDay(game, 42); // Summer Day 12
-  sow(game, 0, 0, 'radish', 2, 80);
-  sow(game, 0, 1, 'bean', 2, 70);
-  sow(game, 1, 0, 'squash', 4, 60);
-  sow(game, 2, 0, 'radish', 1, 0);
-  game.inventory.seeds = { radish: 4, bean: 3, squash: 2 };
-  game.inventory.harvest = { radish: 2, bean: 0, squash: 0 };
-  game.inventory.coins = 28;
-  game.inventory.earned = 8;
-  game.can.level = 6;
-  placePlayer(game, 0, 5.0, Math.PI);
-  game.camera.state.setMode('chase');
-  game.camera.state.snap(game.player.pos);
-  game.hud.update(game);
+  stageCover(game);
+  // The cover has no moisture-0 tile, so without this the card would never
+  // show the "stayed thirsty" line. Dry out exactly one tile — the freshly
+  // sown radish on terrace 1, column 3 (age 0, a new seed in dry soil) — so
+  // the card shows all four summary lines. Nothing else of the cover staging
+  // (plants, inventory, can, day, camera) is changed.
+  const dryTile = game.beds.tiles.find((t) => t.terrace === 1 && t.column === 3);
+  dryTile.moisture = 0;
+  game.beds.refreshTile(dryTile);
   const summary = endDay(game);
   game.hud.update(game);
   game.hud.showDayCard(summary, () => {});
@@ -146,7 +140,7 @@ function stageSeason(game) {
   game.inventory.seeds = { radish: 3, bean: 2, squash: 1 };
   game.inventory.harvest = { radish: 6, bean: 3, squash: 1 };
   game.inventory.coins = 71;
-  game.inventory.earned = 68;
+  game.inventory.earned = 73;
   game.can.level = 8;
   placePlayer(game, -3.2, 5.2, Math.PI);
   game.camera.state.setMode('wide');
