@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Terrace Almanac — a hillside gardening game</title>
+<style>
+  :root {
+    --cream: #f7efdd;
+    --cream-dim: rgba(247, 239, 221, 0.92);
+    --ink: #3d2c1e;
+    --ink-soft: #6b543d;
+    --terra: #c96f3f;
+    --sage: #7d9b6a;
+    --sage-deep: #4f7040;
+    --gold: #e0a83c;
+    --frost: #7fb3d5;
+    --panel-border: rgba(61, 44, 30, 0.25);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfd9e8; font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif; color: var(--ink); }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .panel { background: var(--cream-dim); border: 2px solid var(--panel-border); border-radius: 12px; box-shadow: 0 2px 10px rgba(61, 44, 30, 0.25); }
+
+  /* ---- top bar: season ribbon + almanac calendar + coins ---- */
+  #topbar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; z-index: 5; }
+  #season-box { padding: 6px 14px; text-align: center; min-width: 168px; }
+  #season-name { font-size: 20px; font-weight: 800; letter-spacing: 1px; color: var(--sage-deep); }
+  #season-day { font-size: 13px; color: var(--ink-soft); margin-top: 1px; }
+  #frost-note { font-size: 12px; font-weight: 700; color: #a33; margin-top: 2px; }
+  #calendar-box { padding: 6px 10px 7px; }
+  #calendar-title { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: var(--ink-soft); text-align: center; margin-bottom: 3px; }
+  .cal-row { display: flex; gap: 2px; align-items: center; margin-top: 2px; }
+  .cal-label { width: 30px; font-size: 10px; font-weight: 800; color: var(--ink-soft); text-align: right; padding-right: 4px; }
+  .cal-cell { width: 9px; height: 9px; border-radius: 2px; background: #e6dcc4; border: 1px solid rgba(61,44,30,0.18); }
+  .cal-cell.spring { background: #a8c686; }
+  .cal-cell.summer { background: #e0a83c; }
+  .cal-cell.autumn { background: #c96f3f; }
+  .cal-cell.winter { background: #b9d2e0; }
+  .cal-cell.today { outline: 2px solid var(--ink); outline-offset: 0; transform: scale(1.25); }
+  .cal-cell.frost { background: #5b8fb9; border-color: #2f5d7d; }
+  .cal-cell.past { opacity: 0.45; }
+  #coins-box { padding: 6px 14px; text-align: center; min-width: 96px; }
+  #coins-label { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--ink-soft); }
+  #coins-value { font-size: 22px; font-weight: 800; color: var(--terra); }
+
+  /* ---- seed tray (bottom left) ---- */
+  #seedtray { position: fixed; left: 12px; bottom: 12px; z-index: 5; padding: 8px 10px 9px; }
+  #seedtray-title { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: var(--ink-soft); margin-bottom: 6px; }
+  .seed-row { display: flex; gap: 8px; }
+  .seed-card { width: 92px; padding: 6px 7px; border-radius: 9px; border: 2px solid transparent; background: rgba(255,255,255,0.55); cursor: pointer; user-select: none; }
+  .seed-card.selected { border-color: var(--terra); background: #fff8e8; box-shadow: 0 0 0 2px rgba(201,111,63,0.35); }
+  .seed-name { font-size: 14px; font-weight: 800; }
+  .seed-days { font-size: 11px; color: var(--ink-soft); }
+  .seed-count { font-size: 13px; font-weight: 800; margin-top: 2px; }
+  .seed-price { font-size: 11px; color: var(--terra); font-weight: 700; }
+  .seed-key { float: right; font-size: 11px; font-weight: 800; color: var(--ink-soft); border: 1px solid var(--ink-soft); border-radius: 4px; padding: 0 4px; }
+  #seedtray-hint { font-size: 11px; color: var(--ink-soft); margin-top: 6px; }
+
+  /* ---- harvest crate (bottom right) ---- */
+  #crate { position: fixed; right: 12px; bottom: 12px; z-index: 5; padding: 8px 12px 9px; min-width: 168px; }
+  #crate-title { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: var(--ink-soft); margin-bottom: 4px; }
+  .crate-row { display: flex; justify-content: space-between; font-size: 14px; padding: 1px 0; }
+  .crate-row b { font-weight: 800; }
+  #crate-total { border-top: 1px solid var(--panel-border); margin-top: 4px; padding-top: 4px; font-size: 13px; color: var(--ink-soft); }
+
+  /* ---- water can gauge + sleep (bottom centre) ---- */
+  #bottombar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; display: flex; gap: 10px; align-items: flex-end; }
+  #cangauge { padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
+  #can-icon { font-size: 26px; line-height: 1; }
+  #can-bar-wrap { width: 150px; }
+  #can-label { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--ink-soft); }
+  #can-bar { height: 12px; border-radius: 6px; background: #e6dcc4; border: 1px solid rgba(61,44,30,0.3); overflow: hidden; margin-top: 2px; }
+  #can-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #5b8fb9, #7fb3d5); transition: width 0.25s; }
+  #can-hint { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+  #sleepbtn { padding: 10px 18px; font-size: 15px; font-weight: 800; font-family: inherit; color: var(--cream); background: var(--sage-deep); border: 2px solid #3c542f; border-radius: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(61,44,30,0.35); }
+  #sleepbtn:hover { background: #5d8148; }
+  #sleepbtn:disabled { opacity: 0.5; cursor: default; }
+
+  #help { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 4; font-size: 12px; color: #fff; background: rgba(61,44,30,0.55); padding: 4px 12px; border-radius: 20px; white-space: nowrap; }
+  #toast { position: fixed; left: 50%; top: 108px; transform: translateX(-50%); z-index: 6; font-size: 15px; font-weight: 800; color: var(--ink); background: var(--cream-dim); border: 2px solid var(--panel-border); border-radius: 20px; padding: 6px 16px; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+
+  /* ---- overlays ---- */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(61,44,30,0.45); }
+  .overlay.hidden { display: none; }
+  .card { background: var(--cream); border: 3px solid var(--terra); border-radius: 16px; padding: 22px 28px; max-width: 520px; width: calc(100% - 40px); box-shadow: 0 8px 30px rgba(0,0,0,0.4); text-align: center; }
+  .card h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; color: var(--terra); }
+  .card h2 { margin: 0 0 8px; font-size: 24px; color: var(--sage-deep); }
+  .card p { margin: 6px 0; font-size: 15px; line-height: 1.5; }
+  .card .sub { color: var(--ink-soft); font-size: 13px; }
+  .card ul { text-align: left; font-size: 14px; line-height: 1.7; margin: 10px auto; display: inline-block; }
+  .card button { margin-top: 12px; padding: 11px 26px; font-size: 16px; font-weight: 800; font-family: inherit; color: var(--cream); background: var(--terra); border: 2px solid #9c4f27; border-radius: 12px; cursor: pointer; }
+  .card button:hover { background: #d9824f; }
+  #daycard-lines { text-align: left; font-size: 15px; line-height: 1.8; margin: 10px 0; }
+  #daycard-lines b { color: var(--terra); }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="game" aria-label="Terrace Almanac: tend a hillside of stepped stone beds through four seasons before the first frost"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="topbar">
+  <div id="season-box" class="panel">
+    <div id="season-name">SPRING</div>
+    <div id="season-day">Day 1 of 30</div>
+    <div id="frost-note">&#10052; First frost in 90 days</div>
+  </div>
+  <div id="calendar-box" class="panel">
+    <div id="calendar-title">ALMANAC &middot; ONE YEAR &middot; 120 DAYS</div>
+    <div id="calendar-rows"></div>
+  </div>
+  <div id="coins-box" class="panel">
+    <div id="coins-label">COINS</div>
+    <div id="coins-value">20</div>
+  </div>
+</div>
+
+<div id="seedtray" class="panel">
+  <div id="seedtray-title">SEED TRAY</div>
+  <div class="seed-row">
+    <div class="seed-card selected" data-seed="radish"><span class="seed-key">1</span><div class="seed-name">Radish</div><div class="seed-days">3 days &middot; +4c</div><div class="seed-count">x6</div><div class="seed-price">buy 1c [B]</div></div>
+    <div class="seed-card" data-seed="bean"><span class="seed-key">2</span><div class="seed-name">Bean</div><div class="seed-days">6 days &middot; +9c</div><div class="seed-count">x4</div><div class="seed-price">buy 2c [B]</div></div>
+    <div class="seed-card" data-seed="squash"><span class="seed-key">3</span><div class="seed-name">Squash</div><div class="seed-days">12 days &middot; +22c</div><div class="seed-count">x2</div><div class="seed-price">buy 4c [B]</div></div>
+  </div>
+  <div id="seedtray-hint">Click a bed to plant &middot; click a crop to water / harvest</div>
+</div>
+
+<div id="crate" class="panel">
+  <div id="crate-title">HARVEST CRATE</div>
+  <div class="crate-row"><span>Radish</span><b id="crate-radish">0</b></div>
+  <div class="crate-row"><span>Bean</span><b id="crate-bean">0</b></div>
+  <div class="crate-row"><span>Squash</span><b id="crate-squash">0</b></div>
+  <div id="crate-total">Earned so far: <b id="crate-earned">0c</b></div>
+</div>
+
+<div id="bottombar">
+  <div id="cangauge" class="panel">
+    <div id="can-icon">&#128167;</div>
+    <div id="can-bar-wrap">
+      <div id="can-label">WATERING CAN &middot; 10 / 10</div>
+      <div id="can-bar"><div id="can-fill"></div></div>
+      <div id="can-hint">Refill at the well [R]</div>
+    </div>
+  </div>
+  <button id="sleepbtn" type="button">Sleep &middot; end day [N]</button>
+</div>
+
+<div id="help">WASD move &middot; 1/2/3 seed &middot; E plant / water / harvest &middot; Space water &middot; R refill &middot; N sleep</div>
+<div id="toast"></div>
+
+<div id="intro" class="overlay">
+  <div class="card">
+    <h1>TERRACE ALMANAC</h1>
+    <p class="sub">A hillside of stepped stone beds &middot; one year &middot; four seasons &middot; before the first frost</p>
+    <ul>
+      <li><b>Plant</b> a seed in an empty bed, then <b>water</b> it — dry soil grows nothing.</li>
+      <li><b>Radish</b> ripens in 3 days, <b>Bean</b> in 6, <b>Squash</b> in 12 — but squash planted late dies in the frost.</li>
+      <li>Water <b>drains downhill</b>: a soaked upper terrace feeds the bed below it.</li>
+      <li>Your can holds 10 pours. Refill it at the stone well. <b>Sleep</b> to end the day.</li>
+    </ul>
+    <p>First frost: <b>Winter Day 1 (Day 91)</b>. Harvest everything before then.</p>
+    <button id="startbtn" type="button">Start gardening</button>
+  </div>
+</div>
+
+<div id="daycard" class="overlay hidden">
+  <div class="card">
+    <h2 id="daycard-title">Day 1 ends</h2>
+    <div id="daycard-lines"></div>
+    <p class="sub" id="daycard-sub"></p>
+    <button id="daycard-btn" type="button">Begin the new day</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
